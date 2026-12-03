@@ -328,10 +328,14 @@ def main():
     parser.add_argument("--phase", choices=("sanity", "formal"), default="sanity")
     parser.add_argument("--round", type=int, choices=(1, 2, 3), default=1)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--probe-check", choices=("automatic_streaming", "forced_nonstreaming", "forced_streaming"),
+                        help="Run one diagnostic check only; omitted runs the full probe")
     parser.add_argument("--retry-failed", action="store_true",
                         help="Explicitly archive and repeat an incomplete pair, never a completed pair")
     parser.add_argument("--retry-reason", help="Document the diagnosed infrastructure failure")
     args = parser.parse_args()
+    if args.probe_check and args.action != "probe":
+        parser.error("--probe-check applies only to the probe action")
     try:
         if args.action == "report":
             report(args.experiment_dir)
@@ -342,7 +346,7 @@ def main():
             model_list(settings["base_url"], settings["model"])
         elif args.action == "probe":
             from .api_probe import run_probe
-            run_probe(settings, args.experiment_dir, args.execute, require_key)
+            run_probe(settings, args.experiment_dir, args.execute, require_key, selected_check=args.probe_check)
         elif args.action == "prepare":
             print(f"Generated {len(prepare(args.output_dir, settings))} original-prompt tasks")
         else:

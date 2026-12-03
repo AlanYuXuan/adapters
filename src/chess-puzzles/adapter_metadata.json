@@ -20,16 +20,20 @@
       {
         "split": "full",
         "adapted_benchmark_size": 100,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0.0,
+        "parity_benchmark_size": 10,
+        "parity_sampling_rate": 0.1,
         "registry_benchmark_size": 0,
         "added_agents": [
           "epoch-chess-v2@2.0.1-adapter-0.2.0"
         ],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
+        "parity_matching_agents": [
+          "epoch-chess-v2@2.0.1-adapter-0.2.0+anthropic/claude-haiku-5-5"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": null,
-        "notes": "WIP: 100/100 CLI oracle on Harbor 0.27.0 with separate verification in local Docker on 2026-11-21; six original/CLI correct, wrong and missing-answer controls passed. Original-prompt qa_agent and matched local context-counting compatibility mode are implemented and tested with simulated responses. Ten puzzle IDs are predeclared for Haiku 5.5 parity. No completed model parity or registry publication."
+        "notes": "100/100 CLI oracle on Harbor 0.27.0 with separate verification (2026-11-21). Three matched Haiku 5.5 formal runs completed Dec 1 Pacific / Dec 2 UTC on ten predeclared puzzles: original [0.3,0.3,0.2], Harbor [0.3,0.2,0.1]. All 60 formal attempts completed; all 30 initial request pairs, answer handoff and grades verified. Both sides use pinned upstream qa_agent with the same disclosed reduced budget and local context counting. Final round 3 was run in full on both sides under a pre-recorded plan, replacing the operator-interrupted/recovered third round. Rounds 1 and 2 are unchanged; superseded records remain archived. Results cover only the original-prompt variant. Standard CLI-agent experiments, artifact publication, registry publication and USD cost remain pending."
       }
     ]
   }

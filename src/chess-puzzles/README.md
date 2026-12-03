@@ -4,8 +4,10 @@
 
 Converts all 100 Epoch AI Chess Puzzles into Harbor tasks with a separate verifier.
 The original-prompt variant runs
-the pinned upstream `qa_agent` through a Harbor custom agent. Real-model parity
-is pending; offline simulations are not model performance results.
+the pinned upstream `qa_agent` through a Harbor custom agent. Three formal
+real-model comparisons on the predeclared ten-task subset completed on
+2026-12-01 (Pacific time); scores and evidence are recorded below. Registry and result
+publication remain pending. Offline simulations are reported separately.
 
 Source: [epoch-research/chess-puzzles-mirror](https://github.com/epoch-research/chess-puzzles-mirror/tree/2c9416aac2a6b0731a3680eadfff3735fdaad396),
 pinned to public benchmark **2.0.1**, commit
@@ -43,7 +45,7 @@ are in the upstream CSV's `target` column.
 ## Generated Task Structure
 
 ```text
-datasets/chess-puzzles/
+datasets/chess-puzzles-separate/
 ├── chess-puzzles-001/
 │   ├── instruction.md
 │   ├── task.toml
@@ -115,13 +117,41 @@ agent container's Compose `network_mode: none` is unchanged.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |---|---|---|---|---|---|---|
-| Pending | Pending | accuracy | 0 | 100 | Not run | Not run |
+| epoch-chess-v2@2.0.1-adapter-0.2.0 | anthropic/claude-haiku-5-5 | accuracy (0–1) | 3 per side | 10 / 100 | 0.266667 ± 0.033333 | 0.200000 ± 0.057735 |
 
-`parity_experiment.json` is intentionally empty. Both sides use the same verified
-2.0.1 source snapshot, Inspect version, endpoint and model settings. Original-side
-evaluation uses the upstream CSV and scorer. Harbor-side evaluation gives the solver
-only the position, disables host-side scoring and checks its submitted answer in
-Docker. CLI-agent results remain separate.
+**Three paired formal rounds completed, 2026-12-01 (Pacific time; Dec 2 UTC).**
+Original run accuracies were `[0.3, 0.3, 0.2]`; Harbor run accuracies were `[0.3, 0.2, 0.1]`.
+The table reports sample SEM across three run accuracies. As a supplemental comparison,
+the **paired-run accuracy MSE is 0.006667**: `mean((original_runs[i] - harbor_runs[i])**2)`
+for the three corresponding rounds, with accuracy on the 0–1 scale. This is squared
+accuracy, not SEM, per-puzzle disagreement, or an acceptance threshold.
+
+All 60 formal attempts completed without a sample error or time limit. We checked
+the full initial request body for all 30 task pairs, Harbor's answer artifacts,
+separate-verifier results and reference scoring. Sanity is excluded: five tasks per
+side, original 1/5 and Harbor 0/5. Forced submission and compaction were not exercised
+in the retained real-model cohort; those branches remain covered by offline tests.
+
+The final statistics retain rounds 1 and 2 and use a full new paired round 3.
+That pair replaced an earlier operator-interrupted/recovered third round under a
+plan recorded before execution, regardless of scores. Both sides completed all ten
+puzzles without operator cancellation. Normal wrong answers and one refusal retain
+reward 0. Superseded attempts and their recovery records remain archived outside
+these statistics; no history was deleted.
+
+See the [results and audit summary](validation/parity-results-2026-12-02.json) and
+[structured parity record](parity_experiment.json). The summary includes per-puzzle
+scores and the complete evidence archive's SHA-256. Dataset and Hugging Face result
+PRs are pending; USD cost is unknown. Run-score ranges overlap, but overlap alone
+does not establish equivalence. These results cover the ten-task subset with shared
+reduced budgets and local context counting, not Epoch's published 1M-token setting.
+The requested model is PPAPI's `claude-haiku-5-5` alias; its exact dated backend
+revision is not independently verified.
+
+Both sides use the same verified 2.0.1 source snapshot, Inspect version, endpoint
+and model settings. Original evaluation uses the upstream CSV and scorer. Harbor
+gives the solver only the position, disables host-side scoring and checks its
+submitted answer in Docker. CLI-agent experiments remain separate.
 
 The original-side entry point is a wrapper around upstream `chess_puzzles()`, not
 an unmodified `inspect eval` command. Both sides explicitly set the same response
@@ -204,6 +234,20 @@ establish multi-turn thinking or compaction compatibility. No key is saved.
 With local mode, a passed counting check is explicitly a **local estimate**;
 the report lists the provider counting endpoint as untested, not working.
 
+The probe prints each request's stage and saves progress to `result.json` before
+waiting. Each request has a 180-second limit and no SDK retries. A timeout stops
+the full probe; subsequent checks were not attempted. To isolate a failing stream
+without repeating it, run only the non-streaming control:
+
+```bash
+uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings parity_settings.local.json probe --probe-check forced_nonstreaming --execute
+```
+
+This selected check requests at most 256 output tokens and is explicitly marked
+`single_check`; success is not a full-probe pass. It does not change the solver,
+benchmark settings, or formal parity plan. Run the full probe successfully before
+starting sanity.
+
 For a visible upstream checkout beside this repository, check out commit
 `2c9416aac2a6b0731a3680eadfff3735fdaad396` in `chess-puzzles-upstream` and set
 `source_dir` in a git-ignored `parity_settings.local.json` to that checkout. The examples above all pass
@@ -274,12 +318,17 @@ unmodified generated solutions and graders. See the [screenshot](validation/orac
 [oracle evidence](validation/harbor-027-oracle-2026-11-21.json) and
 [validation record](validation/harbor-027-review-2026-11-21.json).
 
-**82 unit tests passed**. Harbor lint found no issues in 101 generated tasks.
+The 2026-11-21 validation passed **82 unit tests**. A 2026-12-02 review of the
+current working source passed **86 tests**, using the cached public tokenizer
+vocabulary required by the offline tests. Harbor lint found no issues in 101
+generated tasks in the recorded November validation.
 Six scenarios through the real Anthropic provider against a loopback fake passed:
 submission, continuation, forced answer, compaction, API error and timeout.
 Requests matched across sides and remote count calls remained zero. These are
-offline validations, with no real-model parity claimed. The adapter validator
-retains one error and two warnings for the empty parity array and unknown costs.
+offline validations. The completed three-round real-model results are reported
+above. Submission validation still reports two empty publication links
+(`dataset_pr` and `parity_pr`) and a warning for unknown API cost.
+These remain open submission items; the adapter is not yet a complete submission.
 
 The earlier separate-verifier run on **Harbor 0.26.0** (2026-11-20) also passed
 100/100 oracle; its [historical evidence](validation/separate-verifier-oracle-2026-11-20.json)
@@ -300,8 +349,13 @@ See [screenshot](validation/oracle-2026-11-16.png) and
 - No upstream LICENSE is present at the selected snapshot. Resolve source/data
   reuse permission before dataset publication. Upstream data is downloaded at
   generation time, not committed in this adapter package.
-- No real-model runs, registry publication or completed parity are claimed.
-  The full submission validator therefore retains missing-parity findings.
+- Three formal paired runs are complete. The recorded run ranges overlap, and
+  the inspected requests, answer handoff and scores agree with the pinned design.
+  This supports the tested ten-task, reduced-budget comparison; it does not
+  establish accuracy on all 100 puzzles or equivalence to Epoch's 1M-token setup.
+- Standard CLI-agent experiments have not been run. The agreed first phase used
+  the original custom agent. Scenario 3 also requests standard-agent experiments;
+  agree their scope separately or obtain an explicit exception before final review.
 - For Haiku 5.5, the current configuration omits `reasoning_effort`, retaining
   the fixed model's native default thinking. This is not thinking-disabled.
   Inspect 0.3.273 drops forced tool choice when explicit `reasoning_effort` is
@@ -309,8 +363,9 @@ See [screenshot](validation/oracle-2026-11-16.png) and
   verified. Offline request tests cover the default and forced tool requests.
 - Anthropic SDK 1.x is required: SDK 2.x changes `MessageParam` into a union that
   cannot be constructed by this Inspect version. `uv.lock` pins the tested SDK.
-- Token limits remain unset pending the actual run configuration. The upstream
-  cumulative token budget is checked after responses and permits a final
+- The tracked settings file keeps token limits unset as a template. The recorded
+  real runs used the 32k/64k/200k/7200s local profile above. The upstream cumulative
+  token budget is checked after responses and permits a final
   16,000-token submission request; it is not a strict billing cap.
 - The documented parity endpoint is `https://app.ppapi.ai` (Anthropic, no `/v1`
   suffix), from [Parity API Instructions](../parity_api_instructions.md).
@@ -324,12 +379,13 @@ See [screenshot](validation/oracle-2026-11-16.png) and
   compaction compatibility is still unverified: simulated summaries verify control
   flow, not provider signature validation. Resolve any incompatibility symmetrically
   before formal runs; retain the upstream solver and document provider changes.
-- Before sanity runs, the actual proxy needs a compatibility check covering
-  `x-api-key` authentication, the selected counting mode, streaming and forced
-  submission. A successful Bearer-authenticated model listing is not sufficient.
-  A normal single-puzzle run may submit early, so it does not guarantee that forced
-  submission or compaction was exercised. Do not describe such a probe as full
-  coverage or give it a guaranteed small cost.
+- A complete three-stage real API probe was not established before the recorded
+  cohort. The completed puzzle runs exercised authentication, local counting,
+  streaming and ordinary tool submission. They did not exercise forced submission
+  or compaction; those branches are covered by offline tests only. This is a
+  disclosed gap against the proposed probe sequence, not a claim of full proxy
+  compatibility. A successful model listing or early puzzle submission is not
+  enough to verify the remaining branches.
 - Local counting is an explicit experiment deviation shared by both wrappers.
   The 2.0.1 source snapshot, prompts, scorer and output-budget logic are unchanged.
   A large compaction threshold does not prove compaction cannot occur. Local counts
