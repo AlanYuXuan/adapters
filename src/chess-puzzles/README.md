@@ -142,7 +142,11 @@ these statistics; no history was deleted.
 See the [results and audit summary](validation/parity-results-2026-12-02.json) and
 [structured parity record](parity_experiment.json). The summary includes per-puzzle
 scores and the complete evidence archive's SHA-256. Dataset and Hugging Face result
-PRs are pending; USD cost is unknown. Run-score ranges overlap, but overlap alone
+PRs are pending; USD cost is unknown. The [HF evidence draft PR](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343)
+has no accepted evidence commit: both Git and API uploads were rejected because
+the shared repository already exceeds its 1,000,000-file limit. Maintainer action
+is required; `parity_pr` remains empty until the evidence is uploaded.
+Run-score ranges overlap, but overlap alone
 does not establish equivalence. These results cover the ten-task subset with shared
 reduced budgets and local context counting, not Epoch's published 1M-token setting.
 The requested model is PPAPI's `claude-haiku-5-5` alias; its exact dated backend
