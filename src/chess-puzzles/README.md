@@ -6,8 +6,8 @@ Converts all 100 Epoch AI Chess Puzzles into Harbor tasks with a separate verifi
 The original-prompt variant runs
 the pinned upstream `qa_agent` through a Harbor custom agent. Three formal
 real-model comparisons on the predeclared ten-task subset completed on
-2026-12-01 (Pacific time); scores and evidence are recorded below. Registry and result
-publication remain pending. Offline simulations are reported separately.
+2026-12-01 (Pacific time); scores and evidence are recorded below. Raw evidence is publicly available in the pinned mirror below; registry
+publication remains pending. Offline simulations are reported separately.
 
 Source: [epoch-research/chess-puzzles-mirror](https://github.com/epoch-research/chess-puzzles-mirror/tree/2c9416aac2a6b0731a3680eadfff3735fdaad396),
 pinned to public benchmark **2.0.1**, commit
@@ -66,7 +66,7 @@ Generated datasets, caches and full job logs are ignored and published separatel
 
 ## Run Evaluation / Harness
 
-Registry publication is pending; use local paths for this WIP. All commands below
+[Dataset draft PR #342](https://github.com/harbor-framework/harbor-datasets/pull/342) contains the full original-prompt and CLI variants as separate datasets, plus the original-prompt parity subset. Registry publication is pending; use local paths for this WIP. All commands below
 run from the adapter package directory (`src/chess-puzzles/`). Harbor is an external
 dependency; `uvx` selects the recorded runtime without changing a global install.
 
@@ -141,11 +141,8 @@ these statistics; no history was deleted.
 
 See the [results and audit summary](validation/parity-results-2026-12-02.json) and
 [structured parity record](parity_experiment.json). The summary includes per-puzzle
-scores and the complete evidence archive's SHA-256. Dataset and Hugging Face result
-PRs are pending; USD cost is unknown. The [HF evidence draft PR](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343)
-has no accepted evidence commit: both Git and API uploads were rejected because
-the shared repository already exceeds its 1,000,000-file limit. Maintainer action
-is required; `parity_pr` remains empty until the evidence is uploaded.
+scores and the complete evidence archive's SHA-256. [Full raw evidence](https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles) is available at fixed Hugging Face revision `291865768d7e6535cd86127e2fc2f5df0f2726c1`. A fresh public download matched all 2,565 file checksums, including native model logs and the oracle evidence.
+The [shared-library submission](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343) links this mirror: the shared repository rejected additions because it exceeds its 1,000,000-file limit. No accepted evidence commit in the shared library is claimed. Dataset files are submitted in [PR #342](https://github.com/harbor-framework/harbor-datasets/pull/342); registry publication remains pending and USD cost is unknown.
 Run-score ranges overlap, but overlap alone
 does not establish equivalence. These results cover the ten-task subset with shared
 reduced budgets and local context counting, not Epoch's published 1M-token setting.
