@@ -126,6 +126,30 @@ the **paired-run accuracy MSE is 0.006667**: `mean((original_runs[i] - harbor_ru
 for the three corresponding rounds, with accuracy on the 0–1 scale. This is squared
 accuracy, not SEM, per-puzzle disagreement, or an acceptance threshold.
 
+The accuracy ranges overlap (original 0.20–0.30, Harbor 0.10–0.30).
+
+**Scores differed on 6 of 30 puzzle–round pairs (20%).** Both sides were correct on 4 pairs
+and both were wrong on 20. The original alone solved puzzle 95 in rounds 1
+and 3 and puzzles 32 and 36 in round 2. Harbor alone solved puzzle 14 in
+rounds 1 and 2. In round 1 both sides scored 3/10 despite those differences.
+
+We checked the [saved Inspect logs](https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles/original_parity)
+and [Harbor submissions and verifier records](https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles/harbor_parity).
+For all six disagreements, the moves already differed at `submit_answer`.
+All 30 Harbor submissions matched the archived `answer.txt` and verifier input.
+The final scores on both sides agreed with the reference moves.
+
+- **14** (reference `f5d4`). In rounds 1 and 2 the original submitted `f5g3`
+  and Harbor submitted `f5d4`. In round 3 both submitted `f5g3`. The original
+  reached `max_tokens` before continuing and submitting in that round.
+- **95** (reference `g1d4`). The original submitted `g1d4` in all three rounds.
+  Harbor submitted `e2c4` in rounds 1 and 3. In round 2 Harbor returned two
+  identical `g1d4` tool calls in one response and received one score.
+
+Across both puzzles and all three rounds, all 12 final responses ended with
+`tool_use` (Inspect `tool_calls`). Each tool returned the submitted move.
+The logs establish where the answers diverged. They do not establish why.
+
 All 60 formal attempts completed without a sample error or time limit. We checked
 the full initial request body for all 30 task pairs, Harbor's answer artifacts,
 separate-verifier results and reference scoring. Sanity is excluded: five tasks per
