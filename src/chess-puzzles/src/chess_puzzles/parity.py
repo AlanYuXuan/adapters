@@ -309,10 +309,12 @@ def report(root):
             "original_only_correct": [i for i in PARITY_IDS if scores["original"][i] > scores["harbor"][i]],
             "harbor_only_correct": [i for i in PARITY_IDS if scores["harbor"][i] > scores["original"][i]]})
     summary = {side: {"runs": values, **mean_sem(values)} for side, values in runs.items()}
-    a, b = runs.values()
-    summary.update(run_ranges_overlap=max(a) >= min(b) and max(b) >= min(a),
+    a, b = runs["original"], runs["harbor"]
+    paired_mse = statistics.mean((x - y) ** 2 for x, y in zip(a, b, strict=True))
+    summary.update(paired_run_accuracy_mse=paired_mse,
+                   run_ranges_overlap=max(a) >= min(b) and max(b) >= min(a),
                    all_zero=not any(a + b), per_puzzle=per_puzzle, disagreements=disagreements,
-                   metric="accuracy (0–1); sample SEM across three run accuracies, not MSE",
+                   metric="accuracy (0–1), sample SEM across runs, MSE of paired run accuracies",
                    interpretation="Descriptive results, not an automatic parity pass. Inspect disagreements; overlap or all-zero scores alone are insufficient.")
     (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

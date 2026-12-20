@@ -13,7 +13,7 @@
           "qa_agent@2.0.1"
         ],
         "adaptable": true,
-        "notes": "Epoch AI Chess Puzzles v2. Upstream runs a custom Inspect AI loop (qa_agent) whose only tool is submit_answer; no Harbor-compatible CLI agents are supported upstream."
+        "notes": "Epoch AI Chess Puzzles v2. The Inspect qa_agent exposes only submit_answer. The CLI variant uses a separate file handoff."
       }
     ],
     "harbor_adapter": [
@@ -33,7 +33,7 @@
           "None"
         ],
         "parity_costs": null,
-        "notes": "100/100 CLI oracle on Harbor 0.27.0 with separate verification (2026-11-21). Three matched Haiku 5.5 formal runs completed Dec 1 Pacific / Dec 2 UTC on ten predeclared puzzles: original [0.3,0.3,0.2], Harbor [0.3,0.2,0.1]. All 60 formal attempts completed; all 30 initial request pairs, answer handoff and grades verified. Both sides use pinned upstream qa_agent with the same disclosed reduced budget and local context counting. Final round 3 was run in full on both sides under a pre-recorded plan, replacing the operator-interrupted/recovered third round. Rounds 1 and 2 are unchanged; superseded records remain archived. Results cover only the original-prompt variant. Raw evidence is published in a pinned personal Hugging Face mirror because the shared library is over its file-count limit; see parity_experiment.json. Standard CLI-agent experiments, registry publication and USD cost remain pending. Full original-prompt oracle also passed 100/100 with zero exceptions on Harbor 0.27.0 on Dec 3; dataset files submitted in PR #342 with distinct prompt-variant names. Registry count remains zero until actual publication."
+        "notes": "Both 100-puzzle variants passed the Harbor 0.27.0 oracle with separate grading. The paired comparison covers ten original-prompt puzzles with qa_agent. Separate ten-task CLI checks recorded 3 submissions and 0 correct with Claude Code, and 9 submissions and 1 correct with OpenCode. All trials are included. Registry publication and actual USD cost remain unconfirmed. See README for settings, evidence and limitations."
       }
     ]
   }

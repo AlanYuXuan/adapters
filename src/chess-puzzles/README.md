@@ -2,12 +2,10 @@
 
 ## Overview
 
-Converts all 100 Epoch AI Chess Puzzles into Harbor tasks with a separate verifier.
-The original-prompt variant runs
-the pinned upstream `qa_agent` through a Harbor custom agent. Three formal
-real-model comparisons on the predeclared ten-task subset completed on
-2026-12-01 (Pacific time); scores and evidence are recorded below. Raw evidence is publicly available in the pinned mirror below; registry
-publication remains pending. Offline simulations are reported separately.
+The adapter converts all 100 Epoch AI Chess Puzzles to Harbor tasks with separate
+grading. The paired comparison uses the upstream `qa_agent` on ten predeclared
+positions. Separate [standard agent runs](#standard-agent-check-on-harbor) test
+the CLI answer-file path. Both datasets are awaiting registry publication.
 
 Source: [epoch-research/chess-puzzles-mirror](https://github.com/epoch-research/chess-puzzles-mirror/tree/2c9416aac2a6b0731a3680eadfff3735fdaad396),
 pinned to public benchmark **2.0.1**, commit
@@ -34,7 +32,8 @@ are in the upstream CSV's `target` column.
 - `--split parity` defaults to the original-prompt variant; the full split defaults
   to CLI. An explicit `--variant` overrides either default.
 - The original variant uses registry names `epoch-ai/chess-puzzles-original__chess-puzzles-NNN`;
-  CLI names remain `epoch-ai/chess-puzzles__chess-puzzles-NNN`. Directory names stay the same.
+  CLI names remain `epoch-ai/chess-puzzles__chess-puzzles-NNN`. These names distinguish
+  the two prompt variants and match the submitted datasets and recorded task checksums.
 - `--split parity` selects rows 4, 14, 15, 18, 29, 32, 36, 82, 87 and 95,
   sampled with `sorted(random.Random(42).sample(range(1, 101), 10))` before runs.
 - Lightweight Inspect 0.3.273 exact normalization, retaining its full MIT notice.
@@ -66,7 +65,7 @@ Generated datasets, caches and full job logs are ignored and published separatel
 
 ## Run Evaluation / Harness
 
-[Dataset draft PR #342](https://github.com/harbor-framework/harbor-datasets/pull/342) contains the full original-prompt and CLI variants as separate datasets, plus the original-prompt parity subset. Registry publication is pending; use local paths for this WIP. All commands below
+[Dataset draft PR #342](https://github.com/harbor-framework/harbor-datasets/pull/342) contains the full original-prompt and CLI variants as separate datasets, plus the original-prompt parity subset. Registry publication is pending; use local paths until publication. All commands below
 run from the adapter package directory (`src/chess-puzzles/`). Harbor is an external
 dependency; `uvx` selects the recorded runtime without changing a global install.
 
@@ -121,6 +120,12 @@ agent container's Compose `network_mode: none` is unchanged.
 
 **Three paired formal rounds completed, 2026-12-01 (Pacific time; Dec 2 UTC).**
 Original run accuracies were `[0.3, 0.3, 0.2]`; Harbor run accuracies were `[0.3, 0.2, 0.1]`.
+We chose ten positions before inference using the [announced sampling plan](https://github.com/harbor-framework/adapters/pull/109#issuecomment-6964345148).
+This uses the upper end of the [contribution guide’s 5–10% sampling range](https://www.harbor-index.org/contribute)
+and limits the three paired rounds to 60 model attempts instead of 600. Each
+puzzle moves one run’s accuracy by 0.1. The overlap check has limited resolution,
+so we also report individual disagreements below.
+
 The table reports sample SEM across three run accuracies. As a supplemental comparison,
 the **paired-run accuracy MSE is 0.006667**: `mean((original_runs[i] - harbor_runs[i])**2)`
 for the three corresponding rounds, with accuracy on the 0–1 scale. This is squared
@@ -170,8 +175,12 @@ The [shared-library submission](https://huggingface.co/datasets/harborframework/
 Run-score ranges overlap, but overlap alone
 does not establish equivalence. These results cover the ten-task subset with shared
 reduced budgets and local context counting, not Epoch's published 1M-token setting.
-The requested model is PPAPI's `claude-haiku-5-5` alias; its exact dated backend
-revision is not independently verified.
+All 65 model calls in the 60 formal attempts (33 original and 32 Harbor)
+requested and returned `claude-haiku-5-5` through PPAPI. Anthropic lists this
+[API ID](https://platform.claude.com/docs/en/models/overview) and uses
+[fixed IDs without dates from Claude 4.6 onward](https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions).
+The logs identify the requested and returned model. They cannot independently
+verify the gateway’s upstream routing.
 
 Both sides use the same verified 2.0.1 source snapshot, Inspect version, endpoint
 and model settings. Original evaluation uses the upstream CSV and scorer. Harbor
@@ -229,9 +238,9 @@ during sanity; absence of compaction is an observation, not a guaranteed bound.
 
 ```bash
 uv sync --locked --extra runtime --no-editable --reinstall-package harbor-chess-puzzles-adapter
-# Create a local settings file only if one does not already exist.
-cp -n parity_settings.json parity_settings.local.json
-# Set budgets and source_dir in parity_settings.local.json, never put a key there.
+# Copy the recorded settings into a fresh local file. Check any existing overrides.
+cp -n parity_settings.used.json parity_settings.local.json
+diff -u parity_settings.used.json parity_settings.local.json
 # Downloads/verifies upstream source and creates the ten original-prompt tasks.
 uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings parity_settings.local.json prepare
 # Optional authenticated model-list lookup, with a hidden key prompt; no inference.
@@ -240,7 +249,7 @@ uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings pa
 # Omitting --execute only prints the plan; failure stops before later requests.
 uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings parity_settings.local.json probe --execute
 
-# Before running: fill the three token limits and timeout in parity_settings.local.json.
+# Review local overrides and confirm the budget before paid runs.
 # These commands prompt for the key if ANTHROPIC_API_KEY is not set.
 uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings parity_settings.local.json run-pair --phase sanity --execute
 uv run --locked --extra runtime --no-editable chess-puzzles-parity --settings parity_settings.local.json run-pair --phase formal --round 1 --execute
@@ -276,11 +285,14 @@ starting sanity.
 For a visible upstream checkout beside this repository, check out commit
 `2c9416aac2a6b0731a3680eadfff3735fdaad396` in `chess-puzzles-upstream` and set
 `source_dir` in a git-ignored `parity_settings.local.json` to that checkout. The examples above all pass
-`--settings parity_settings.local.json`; the tracked JSON stays a template. Both sides
+`--settings parity_settings.local.json`. The [recorded profile](parity_settings.used.json)
+contains the portable inputs from the [frozen experiment settings](https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/blob/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles/parity_settings.json).
+Omit `source_dir` to use the verified cache. Keep credentials out of both files.
+The default `parity_settings.json` is a separate template with unset budgets. Both sides
 verify and import that same snapshot; they share this package's locked environment.
 There is no need to install the upstream package into a second environment.
 
-The local starter profile uses a 32,000 response cap, 64,000 cumulative solver
+The recorded profile uses a 32,000 response cap, 64,000 cumulative solver
 budget, 200,000 compaction threshold and 7,200-second Inspect limit. It is a reduced
 budget experiment relative to Epoch's 1M setting. Because budget is checked after
 responses, allow for roughly 64k + 32k + 16k output tokens per attempt without
@@ -296,8 +308,10 @@ before use. The default experiment directory is `jobs/chess-puzzles-separate-par
 Five sanity tasks run once per side;
 the ten formal tasks run three times per side (10 + 60 attempts). Raw Inspect logs,
 Harbor trial logs, usage and per-puzzle scores are retained under `jobs/`.
-`report` calculates accuracy and sample SEM across three run accuracies, and lists
-each puzzle's scores and the puzzles only one side answered correctly in each round.
+`report` writes the accuracy arrays, sample SEM, per-puzzle results and disagreements
+to `comparison.json`. Newly generated reports include `paired_run_accuracy_mse`,
+the average squared difference between matching rounds on the 0–1 scale.
+The original archived report predates this field.
 It refuses incomplete or simulated results and does not automatically declare parity.
 An all-zero result or overlapping ranges alone is not evidence of a faithful adapter.
 Usage records retain uncached input, cache reads, cache writes and output separately;
@@ -332,6 +346,68 @@ ranges are required. Oracle success does not establish parity.
 
 ## Notes & Caveats
 
+### Standard agent check on Harbor
+
+We ran each agent once on the ten CLI tasks with PPAPI’s `claude-haiku-5-5`
+on December 19, 2026 (Pacific time). Both runs are separate from the paired
+`qa_agent` comparison. Neither has an original-side counterpart.
+
+| Agent | Trials | Submitted | Correct | Wrong move | Missing | Trials with exceptions |
+|---|---:|---:|---:|---:|---:|---:|
+| [Claude Code 2.1.352](validation/claude-code-2026-12-19.json) | 10 | 3 | 0 | 3 | 7 | 8 |
+| [OpenCode 1.19.6](validation/opencode-cli-2026-12-20.json) | 10 | 9 | 1 | 8 | 1 | 1 |
+
+We generated CLI tasks with `--split parity --variant cli` and checked all 90
+files against the [dataset revision](https://github.com/harbor-framework/harbor-datasets/tree/a54d85d472e07f61813798b3cabde9642193ff08/datasets/chess-puzzles).
+The ten task checksums matched across agents. Both used Harbor 0.27.0, read-only
+Linux arm64 binaries, an 8,192-token response cap, a 1,800-second agent limit
+and no Harbor retries. All 20 rewards were valid under Harbor’s error policy.
+For all 12 submissions, the last write matched the artifact and the separate
+verifier’s input. We reproduced all rewards with Inspect’s exact scorer.
+
+**OpenCode.** We ran tasks serially, starting with 4 and 14. Both submitted
+wrong moves and both counted. We then ran the other eight with the same
+settings. We requested disabled thinking with high effort and limited the
+build agent to five steps. OpenCode quoted the full task instruction.
+On puzzle 32 it wrote `e4f6` once and earned 1. Of the eight incorrect
+submissions, three were legal alternatives and five were illegal moves.
+Legality was checked after scoring and did not affect rewards.
+
+The client logged ten response-header timeouts across puzzles 4, 18, 29 and
+95. All four eventually submitted. Puzzle 82 had a Docker out-of-memory event
+followed by exit 137. No answer was saved, so its zero and exception are
+included. We did not rerun it.
+
+**Claude Code.** We used low effort and ran puzzle 4 first, then up to three
+trials concurrently. Seven trials used four turns of 8,192 thinking tokens
+without calling a tool. Puzzle 87 hit the output limit after writing twice.
+The verifier graded its last answer. These eight exceptions limit what we can
+infer about chess ability. The clients also differed in tool access, thinking
+settings and concurrency, so the change in submission rate cannot be attributed
+to one setting.
+
+We kept all diagnostic trials separate. An earlier Claude Code check with the
+default budget timed out on puzzle 4. At a 32,000-token response cap, puzzles
+4 and 14 ended with connection errors and invalid rewards. Two further checks
+of puzzle 4 used a 600-second stream idle limit, one with an extra instruction
+to submit immediately. Both hit the 1,800-second limit without submitting.
+
+### Closed-book limits and trajectory review
+
+The CLI task prohibits engines, code and web searches. Its image still has a
+shell and network access, so the instruction alone cannot enforce closed-book
+play. We disabled shell, web and subagent tools for Claude Code and allowed
+only file edits matching `**/answer.txt` in OpenCode. The grader reads only
+`/app/answer.txt`.
+
+We cross-checked the CLI events and native session logs. Claude Code recorded
+four writes and one read. OpenCode recorded ten writes, including two on
+puzzle 15. All recorded tool calls targeted `/app/answer.txt`. We found no
+evidence of engine use. Puzzle 82 has a partial session with no completed
+model step.
+
+### Verification and limitations
+
 Validation on 2026-11-21, using **Harbor 0.27.0**, local Docker Desktop and the
 unmodified `python:3.12-slim-bookworm` base image: **100/100 CLI oracle**,
 **0 exceptions**, **0 retries**, mean **1.000**. Puzzle `chess-puzzles-004`
@@ -343,17 +419,16 @@ unmodified generated solutions and graders. See the [screenshot](validation/orac
 [oracle evidence](validation/harbor-027-oracle-2026-11-21.json) and
 [validation record](validation/harbor-027-review-2026-11-21.json).
 
-The 2026-11-21 validation passed **82 unit tests**. A 2026-12-02 review of the
-current working source passed **86 tests**, using the cached public tokenizer
-vocabulary required by the offline tests. Harbor lint found no issues in 101
-generated tasks in the recorded November validation.
+The November 21 and December 2 validations passed **82** and **86** unit
+tests respectively. Harbor lint found no issues in 101 generated tasks in
+the November validation.
 Six scenarios through the real Anthropic provider against a loopback fake passed:
 submission, continuation, forced answer, compaction, API error and timeout.
 Requests matched across sides and remote count calls remained zero. These are
 offline validations. The completed three-round real-model results are reported
-above. Submission validation still reports two empty publication links
-(`dataset_pr` and `parity_pr`) and a warning for unknown API cost.
-These remain open submission items; the adapter is not yet a complete submission.
+above. The dataset and evidence links are in `parity_experiment.json`.
+The shared-library draft points to the pinned evidence mirror. The actual
+USD cost is unknown.
 
 The earlier separate-verifier run on **Harbor 0.26.0** (2026-11-20) also passed
 100/100 oracle; its [historical evidence](validation/separate-verifier-oracle-2026-11-20.json)
@@ -365,8 +440,6 @@ on macOS with the unmodified `python:3.12-slim-bookworm` task image.
 See [screenshot](validation/oracle-2026-11-16.png) and
 [summary with task checksums](validation/oracle-summary.json).
 
-- The default CLI instruction appends `/app/answer.txt` submission and closed-book constraints.
-  These tool restrictions are instructional; no engine-access enforcement is claimed.
 - Scoring follows 2.0.1 normalized exact matching, not raw UCI equality or 2.1.0
   SAN parsing. Case, punctuation, whitespace and articles follow pinned Inspect.
 - The default 1,800-second Inspect limit is an infrastructure limit, not the
@@ -378,9 +451,6 @@ See [screenshot](validation/oracle-2026-11-16.png) and
   the inspected requests, answer handoff and scores agree with the pinned design.
   This supports the tested ten-task, reduced-budget comparison; it does not
   establish accuracy on all 100 puzzles or equivalence to Epoch's 1M-token setup.
-- Standard CLI-agent experiments have not been run. The agreed first phase used
-  the original custom agent. Scenario 3 also requests standard-agent experiments;
-  agree their scope separately or obtain an explicit exception before final review.
 - For Haiku 5.5, the current configuration omits `reasoning_effort`, retaining
   the fixed model's native default thinking. This is not thinking-disabled.
   Inspect 0.3.273 drops forced tool choice when explicit `reasoning_effort` is
@@ -388,8 +458,7 @@ See [screenshot](validation/oracle-2026-11-16.png) and
   verified. Offline request tests cover the default and forced tool requests.
 - Anthropic SDK 1.x is required: SDK 2.x changes `MessageParam` into a union that
   cannot be constructed by this Inspect version. `uv.lock` pins the tested SDK.
-- The tracked settings file keeps token limits unset as a template. The recorded
-  real runs used the 32k/64k/200k/7200s local profile above. The upstream cumulative
+- The recorded run configuration is in `parity_settings.used.json`. The upstream cumulative
   token budget is checked after responses and permits a final
   16,000-token submission request; it is not a strict billing cap.
 - The documented parity endpoint is `https://app.ppapi.ai` (Anthropic, no `/v1`
@@ -457,8 +526,9 @@ uv run --locked --extra runtime --no-editable python tests/offline_verifier_smok
 - Missing task path: use the directory printed by generation; do not mix
   `datasets/chess-smoke` with `datasets/chess-puzzles`.
 - Docker connection error: start Docker Desktop and check `docker info`.
-- Missing answer: valid zero reward with `missing_answer` status. A verifier
-  crash instead removes stale reward and exits nonzero; inspect its trial logs.
+- A missing answer produces `missing_answer` and a verifier reward of zero.
+  Check Harbor’s `reward_valid` flag before counting it. A network failure can
+  invalidate the score. A verifier crash removes stale reward and exits nonzero.
 - Checksum mismatch: restore the pinned CSV, rather than updating the expected hash.
 - macOS editable-import issue: retain `--no-editable` in the uv commands.
 

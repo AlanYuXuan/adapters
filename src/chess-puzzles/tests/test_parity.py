@@ -41,6 +41,15 @@ def test_incomplete_paid_settings_fail_before_running():
         validate_settings(settings, for_run=True)
 
 
+def test_recorded_settings_are_portable_and_ready_for_reproduction():
+    used = json.loads(Path('parity_settings.used.json').read_text())
+    template = json.loads(Path('parity_settings.json').read_text())
+    assert used.keys() == template.keys()
+    assert used == {**template, 'response_max_tokens': 32000, 'max_output_tokens': 64000,
+                    'compaction_threshold_tokens': 200000, 'attempt_timeout_sec': 7200}
+    validate_settings(used, for_run=True)
+
+
 def test_collect_rejects_missing_or_duplicate_trials(tmp_path):
     for index in range(2):
         folder = tmp_path / str(index)

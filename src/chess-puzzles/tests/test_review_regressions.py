@@ -182,12 +182,32 @@ def test_report_disagreements_and_rejects_incomplete(tmp_path):
         'round': 1, 'original_only_correct': [4], 'harbor_only_correct': [14],
     }
     assert result['per_puzzle'][4]['original'] == [1, 1, 1]
+    # Different correct puzzles can still yield equal run accuracies.
+    assert result['paired_run_accuracy_mse'] == 0
     file = tmp_path / 'formal-1/original/summary.json'
     data = json.loads(file.read_text())
     data['status'] = 'incomplete'
     file.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='Incomplete'):
         report(tmp_path)
+
+
+def test_report_pairs_accuracies_by_round(tmp_path):
+    # Matching run distributions and means, different pairing.
+    for n, (a, b) in enumerate([(3, 2), (2, 3), (1, 1)], start=1):
+        folder = tmp_path / f'formal-{n}'
+        folder.mkdir()
+        (folder / 'pair-complete.json').write_text('{}')
+        for side, count in [('original', a), ('harbor', b)]:
+            (folder / side).mkdir()
+            rows = [{'id': i, 'reward': int(j < count)} for j, i in enumerate(PARITY_IDS)]
+            (folder / side / 'summary.json').write_text(json.dumps({
+                'status': 'complete', 'samples': rows, 'accuracy': count / len(rows),
+            }))
+    result = report(tmp_path)
+    saved = json.loads((tmp_path / 'comparison.json').read_text())
+    assert saved['paired_run_accuracy_mse'] == result['paired_run_accuracy_mse']
+    assert saved['paired_run_accuracy_mse'] == pytest.approx(0.02 / 3)
 
 
 async def test_actual_upstream_compaction_path(tmp_path):
