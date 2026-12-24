@@ -22,3 +22,27 @@ agents:
   #   model_name: anthropic/<model>
 datasets:
   - path: datasets/chess-puzzles-separate
+
+# Optional standalone job for all 100 original prompts. Extract the lines
+# marked "#| " as shown in the README. The active job above stays oracle-only.
+#| n_attempts: 1
+#| n_concurrent_trials: 1
+#| retry:
+#|   max_retries: 0
+#| environment:
+#|   type: docker
+#|   delete: true
+#| agents:
+#|   - import_path: chess_puzzles.agent:EpochChessAgent
+#|     model_name: anthropic/claude-haiku-5-5
+#|     override_timeout_sec: 7500
+#|     kwargs:
+#|       inspect_base_url: https://app.ppapi.ai
+#|       token_count_mode: local
+#|       max_output_tokens: 64000
+#|       response_max_tokens: 32000
+#|       compaction_threshold_tokens: 200000
+#|       reasoning_effort: null
+#|       attempt_timeout_sec: 7200
+#| datasets:
+#|   - path: datasets/chess-puzzles-original

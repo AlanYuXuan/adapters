@@ -80,6 +80,25 @@ uvx --from harbor==0.27.0 harbor run -c run_chess-puzzles.yaml
 No model API key is needed for oracle. Its expected result is 100 trials, zero
 exceptions and mean reward 1.000. Results are saved under the printed `jobs/` path.
 
+### Run EpochChessAgent on all 100 original prompts
+
+From `src/chess-puzzles/`, generate the full original dataset in a fresh directory
+and extract the commented job from [the reference YAML](run_chess-puzzles.yaml).
+The default job remains oracle-only. This separate Harbor job uses the recorded
+model settings on all 100 puzzles. The paired runner selects only ten.
+
+```bash
+uv run --locked --extra runtime --no-editable chess-puzzles --split full --variant original \
+  --output-dir datasets/chess-puzzles-original
+mkdir -p jobs
+sed -n 's/^#| //p' run_chess-puzzles.yaml > jobs/epoch-original.yaml
+uv run --locked --extra runtime --no-editable harbor run -c jobs/epoch-original.yaml --dry-run
+```
+
+For a paid run, start Docker and set `ANTHROPIC_API_KEY` in the host shell to a
+**PPAPI key** for `https://app.ppapi.ai`. Keep the key out of the YAML. Run
+the last command without `--dry-run` to make one attempt per puzzle.
+
 ## Usage: Create Task Directories
 
 ```bash
@@ -118,8 +137,10 @@ agent container's Compose `network_mode: none` is unchanged.
 |---|---|---|---|---|---|---|
 | epoch-chess-v2@2.0.1-adapter-0.2.0 | anthropic/claude-haiku-5-5 | accuracy (0–1) | 3 per side | 10 / 100 | 0.266667 ± 0.033333 | 0.200000 ± 0.057735 |
 
-**Three paired formal rounds completed, 2026-12-01 (Pacific time; Dec 2 UTC).**
-Original run accuracies were `[0.3, 0.3, 0.2]`; Harbor run accuracies were `[0.3, 0.2, 0.1]`.
+**Round 3 is flagged for review.** The table retains all three recorded rounds.
+Original accuracies were `[0.3, 0.3, 0.2]` and Harbor accuracies were `[0.3, 0.2, 0.1]`.
+See [round comparability](#round-comparability) before interpreting the pooled scores.
+
 We chose ten positions before inference using the [announced sampling plan](https://github.com/harbor-framework/adapters/pull/109#issuecomment-6964345148).
 This uses the upper end of the [contribution guide’s 5–10% sampling range](https://www.harbor-index.org/contribute)
 and limits the three paired rounds to 60 model attempts instead of 600. Each
@@ -181,6 +202,39 @@ requested and returned `claude-haiku-5-5` through PPAPI. Anthropic lists this
 [fixed IDs without dates from Claude 4.6 onward](https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions).
 The logs identify the requested and returned model. They cannot independently
 verify the gateway’s upstream routing.
+
+### Round comparability
+
+Rounds 1 and 2 ran on **2026-11-26 UTC** and round 3 ran on **2026-12-02 UTC**.
+For each puzzle the first request body matched across both sides and all three
+rounds, excluding the per-request `x-irid` header. The API reported different
+first-call input totals in round 3 on six original and four Harbor attempts.
+These totals include cache reads and writes.
+
+| Puzzle | Rounds 1–2, both sides | Round 3, original | Round 3, Harbor |
+|---|---:|---:|---:|
+| 4  | 611 | 672 | 672 |
+| 14 | 607 | 904 | 607 |
+| 18 | 612 | 675 | 675 |
+| 29 | 619 | 674 | 674 |
+| 36 | 614 | 911 | 911 |
+| 82 | 612 | 1,120 | 612 |
+
+- On puzzles **4, 18 and 29**, all eight calls across both sides lacked a
+  structured `thinking` block. Only those calls had an `aigw_` prefix in response
+  `metadata.user_id`, and their `output_tokens_details` was null. Original 29
+  returned plain text beginning with `[thinking]`. Harbor 29 submitted after
+  12 output tokens.
+- On **original 36**, the second call took 907 seconds and mentioned checking
+  Lichess. The only tool offered was `submit_answer`. The log shows no search
+  call and cannot establish whether a lookup occurred. Both sides solved 36.
+
+The cause of these differences is unknown. For comparison, rounds 1–2 alone
+give original 30% and 30% (mean 30% ± 0 pp SEM) and Harbor 30% and 20%
+(mean 25% ± 5 pp SEM). Using those two rounds as primary evidence, with
+round 3 reported separately, is subject to maintainer acceptance.
+
+### Matched settings
 
 Both sides use the same verified 2.0.1 source snapshot, Inspect version, endpoint
 and model settings. Original evaluation uses the upstream CSV and scorer. Harbor
@@ -442,17 +496,18 @@ See [screenshot](validation/oracle-2026-11-16.png) and
 
 - Scoring follows 2.0.1 normalized exact matching, not raw UCI equality or 2.1.0
   SAN parsing. Case, punctuation, whitespace and articles follow pinned Inspect.
-- The default 1,800-second Inspect limit is an infrastructure limit, not the
-  original token budget or continuation policy. Harbor allows 300 seconds more.
+- The [task template](src/chess_puzzles/task-template/task.toml) gives the agent
+  1,800 seconds by default. The [paired runner](src/chess_puzzles/parity.py)
+  sets a 7,200-second Inspect limit on both sides and overrides Harbor's outer
+  timeout to 7,500 seconds for worker startup and cleanup. The optional
+  100-puzzle job uses the same limits. Token budgets are independent.
 - No upstream LICENSE is present at the selected snapshot. Resolve source/data
   reuse permission before dataset publication. Upstream data is downloaded at
   generation time, not committed in this adapter package.
-- Three formal paired runs are complete. The recorded run ranges overlap, and
-  the inspected requests, answer handoff and scores agree with the pinned design.
-  This supports the tested ten-task, reduced-budget comparison; it does not
-  establish accuracy on all 100 puzzles or equivalence to Epoch's 1M-token setup.
-- For Haiku 5.5, the current configuration omits `reasoning_effort`, retaining
-  the fixed model's native default thinking. This is not thinking-disabled.
+- The score ranges overlap on the ten-task subset. The [round 3 observations](#round-comparability)
+  limit what can be inferred from the three-round comparison.
+- For Haiku 5.5 the request omits `reasoning_effort`, leaving thinking at the
+  model default. A structured thinking block was absent on some round 3 calls.
   Inspect 0.3.273 drops forced tool choice when explicit `reasoning_effort` is
   set; the runner rejects that combination until a symmetric provider fix is
   verified. Offline request tests cover the default and forced tool requests.
